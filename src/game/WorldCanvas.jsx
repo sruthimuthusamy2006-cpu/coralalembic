@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export default function WorldCanvas({ level, state, onCollect, onRestore, onPearl, onMove, soundOn }) {
+export default function WorldCanvas({ level, state, onCollect, onRestore, onPearl, onPause, soundOn }) {
   const canvasRef=useRef(null), worldRef=useRef(null), keys=useRef({});
   useEffect(()=>{
     const canvas=canvasRef.current, ctx=canvas.getContext('2d');
@@ -10,7 +10,17 @@ export default function WorldCanvas({ level, state, onCollect, onRestore, onPear
     const world=worldRef.current={player:{x:105,y:260,r:17},items:[],bubbles:[],fish:[],tick:0};
     const reset=()=>{
       world.items=[];
-      for(let i=0;i<level.target+3;i++) world.items.push({x:210+(i%4)*175+Math.random()*35,y:120+Math.floor(i/4)*205+Math.random()*45,type:i<level.target?'coral':(i%2?'shell':'coral'),done:false,phase:Math.random()*7});
+      const pearlCount=level.pearls||0;
+      const extraCount=Math.max(3,pearlCount);
+      const total=level.target+extraCount;
+      const columns=Math.min(4,total);
+      for(let i=0;i<total;i++){
+        const col=i%columns,row=Math.floor(i/columns);
+        const x=width*(.16+(columns===1?0:.68*col/(columns-1)));
+        const y=height*(.28+row*.23);
+        const type=i<level.target?'coral':(level.id>=3?'pearl':'shell');
+        world.items.push({x,y,type,done:false,phase:Math.random()*7});
+      }
       world.bubbles=Array.from({length:34},()=>({x:Math.random()*width,y:Math.random()*height,r:2+Math.random()*5,s:.2+Math.random()*.7}));
       world.fish=Array.from({length:9},(_,i)=>({x:Math.random()*width,y:70+Math.random()*height*.75,s:.25+Math.random()*.7,dir:i%2?1:-1}));
     };
@@ -41,10 +51,10 @@ export default function WorldCanvas({ level, state, onCollect, onRestore, onPear
       raf=requestAnimationFrame(draw);
     };
     raf=requestAnimationFrame(draw);
-    const down=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.current[e.key]=true;if(e.key.toLowerCase()==='e'||e.key===' '){const p=world.player;let nearest=null,dist=58;world.items.forEach((it,i)=>{if(it.done)return;const d=Math.hypot(it.x-p.x,it.y-p.y);if(d<dist){dist=d;nearest=i;}});if(nearest!==null){const item=world.items[nearest];item.done=true;if(item.type==='coral')onRestore();else if(level.id>=3)onPearl();else onCollect();}}};
+    const down=e=>{if(e.key==='Escape'){e.preventDefault();onPause();return;}if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.current[e.key]=true;if(e.key.toLowerCase()==='e'||e.key===' '){const p=world.player;let nearest=null,dist=58;world.items.forEach((it,i)=>{if(it.done)return;const d=Math.hypot(it.x-p.x,it.y-p.y);if(d<dist){dist=d;nearest=i;}});if(nearest!==null){const item=world.items[nearest];item.done=true;if(item.type==='coral')onRestore();else if(level.id>=3)onPearl();else onCollect();}}};
     const up=e=>{keys.current[e.key]=false;};
     window.addEventListener('keydown',down);window.addEventListener('keyup',up);
     return()=>{cancelAnimationFrame(raf);observer.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);};
-  },[level,state,onCollect,onRestore,onPearl]);
+  },[level,state,onCollect,onRestore,onPearl,onPause]);
   return <canvas className="game-canvas" ref={canvasRef} aria-label="Interactive underwater reef game. Use arrow keys or WASD to swim and E to interact." />;
 }
